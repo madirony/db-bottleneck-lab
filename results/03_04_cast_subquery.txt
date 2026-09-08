@@ -1,0 +1,32 @@
+############################################################
+# 시나리오 3. 파라미터 타입 불일치로 인한 인덱스 무효화
+# tb_ref.ref_no 는 VARCHAR(20), 값은 0 패딩된 숫자 문자열
+############################################################
+
+--- [정상] 문자열로 비교: ref_no = '000001234567' ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_ref | NULL | ref | idx_refno | idx_refno | 82 | const | 1 | 100.00 | NULL
+-> Index lookup on tb_ref using idx_refno (ref_no='000001234567')  (cost=0.354 rows=1) (actual time=0.0159..0.0171 rows=1 loops=1)\n
+
+--- [무효화] 숫자로 비교: ref_no = 1234567 ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_ref | NULL | ALL | idx_refno | NULL | NULL | NULL | 2987199 | 10.00 | Using where
+-> Filter: (tb_ref.ref_no = 1234567)  (cost=301102 rows=298720) (actual time=124..304 rows=1 loops=1)\n    -> Table scan on tb_ref  (cost=301102 rows=2.99e+6) (actual time=0.0662..216 rows=3e+6 loops=1)\n
+
+############################################################
+# 시나리오 4. SELECT 절 상관 서브쿼리 대 INNER JOIN
+# 대상: user_id 1~10 (약 5만 행)
+############################################################
+
+--- [A] 상관 서브쿼리 ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | PRIMARY | <derived2> | NULL | ALL | NULL | NULL | NULL | NULL | 103132 | 100.00 | NULL
+2 | DERIVED | r | NULL | range | idx_eq_first | idx_eq_first | 8 | NULL | 103132 | 100.00 | Using where; Using index
+3 | DEPENDENT SUBQUERY | d | NULL | ref | idx_detail_record | idx_detail_record | 8 | labdb.r.record_id | 1 | 100.00 | NULL
+-> Aggregate: count(0)  (cost=43333..43333 rows=1) (actual time=424..424 rows=1 loops=1)\n    -> Table scan on t  (cost=31728..33020 rows=103132) (actual time=421..423 rows=49762 loops=1)\n        -> Materialize  (cost=31728..31728 rows=103132) (actual time=421..421 rows=49762 loops=1)\n            -> Filter: (r.user_id between 1 and 10)  (cost=21415 rows=103132) (actual time=0.43..7.85 rows=49762 loops=1)\n                -> Covering index range scan on r using idx_eq_first over (1 <= user_id <= 10)  (cost=21415 rows=103132) (actual time=0.429..5.34 rows=49762 loops=1)\n            -> Select #3 (subquery in projection; dependent)\n                -> Limit: 1 row(s)  (cost=1.27 rows=1) (actual time=0.008..0.00801 rows=1 loops=49762)\n                    -> Index lookup on d using idx_detail_record (record_id=r.record_id)  (cost=1.27 rows=1.15) (actual time=0.00793..0.00793 rows=1 loops=49762)\n
+
+--- [B] INNER JOIN ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | r | NULL | range | PRIMARY,idx_eq_first | idx_eq_first | 8 | NULL | 103132 | 100.00 | Using where; Using index
+1 | SIMPLE | d | NULL | ref | idx_detail_record | idx_detail_record | 8 | labdb.r.record_id | 1 | 100.00 | Using index
+-> Aggregate: count(0)  (cost=148367 rows=1) (actual time=74.9..74.9 rows=1 loops=1)\n    -> Nested loop inner join  (cost=136472 rows=118947) (actual time=0.372..73.9 rows=49762 loops=1)\n        -> Filter: (r.user_id between 1 and 10)  (cost=21415 rows=103132) (actual time=0.362..5.5 rows=49762 loops=1)\n            -> Covering index range scan on r using idx_eq_first over (1 <= user_id <= 10)  (cost=21415 rows=103132) (actual time=0.361..3.74 rows=49762 loops=1)\n        -> Covering index lookup on d using idx_detail_record (record_id=r.record_id)  (cost=1 rows=1.15) (actual time=0.00119..0.00129 rows=1 loops=49762)\n

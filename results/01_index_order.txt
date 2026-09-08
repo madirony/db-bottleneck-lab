@@ -1,0 +1,33 @@
+######## 총 건수 / 매칭 건수 ########
+total
+5000000
+matched
+1478
+
+######## [A] PK 외 인덱스 없음 ########
+--- EXPLAIN ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_record | NULL | ALL | NULL | NULL | NULL | NULL | 4854897 | 0.11 | Using where; Using filesort
+--- 실측 (3회 실행, 캐시 워밍 후 마지막 값) ---
+    -> Limit: 50 row(s)  (cost=493058 rows=50) (actual time=687..687 rows=50 loops=1)\n    -> Sort: tb_record.reg_dt DESC, limit input to 50 row(s) per chunk  (cost=493058 rows=4.85e+6) (actual time=687..687 rows=50 loops=1)\n        -> Filter: ((tb_record.status_cd = 'S03') and (tb_record.user_id = 500) and (tb_record.reg_dt between '2024-06-01' and '2025-06-01'))  (cost=493058 rows=4.85e+6) (actual time=0.494..687 rows=1478 loops=1)\n            -> Table scan on tb_record  (cost=493058 rows=4.85e+6) (actual time=0.0414..482 rows=5e+6 loops=1)\n
+
+######## [B] 범위 컬럼 단일 인덱스 (reg_dt) ########
+--- EXPLAIN ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_record | NULL | range | idx_regdt | idx_regdt | 5 | NULL | 2427448 | 1.00 | Using index condition; Using where; Backward index scan
+--- 실측 (3회 실행, 캐시 워밍 후 마지막 값) ---
+    -> Limit: 50 row(s)  (cost=495132 rows=50) (actual time=5.13..197 rows=50 loops=1)\n    -> Filter: ((tb_record.status_cd = 'S03') and (tb_record.user_id = 500))  (cost=495132 rows=24274) (actual time=5.12..197 rows=50 loops=1)\n        -> Index range scan on tb_record using idx_regdt over ('2024-06-01 00:00:00' <= reg_dt <= '2025-06-01 00:00:00') (reverse), with index condition: (tb_record.reg_dt between '2024-06-01' and '2025-06-01')  (cost=495132 rows=2.43e+6) (actual time=0.492..193 rows=77337 loops=1)\n
+
+######## [C] 복합, 범위 선두 (reg_dt, user_id, status_cd) ########
+--- EXPLAIN ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_record | NULL | range | idx_range_first | idx_range_first | 55 | NULL | 2427448 | 1.00 | Using index condition; Backward index scan
+--- 실측 (3회 실행, 캐시 워밍 후 마지막 값) ---
+    -> Limit: 50 row(s)  (cost=501923 rows=50) (actual time=30.8..30.8 rows=50 loops=1)\n    -> Index range scan on tb_record using idx_range_first over ('2024-06-01 00:00:00' <= reg_dt <= '2025-06-01 00:00:00' AND user_id = 500 AND status_cd = 'S03') (reverse), with index condition: ((tb_record.status_cd = 'S03') and (tb_record.user_id = 500) and (tb_record.reg_dt between '2024-06-01' and '2025-06-01'))  (cost=501923 rows=2.43e+6) (actual time=30.8..30.8 rows=50 loops=1)\n
+
+######## [D] 복합, 동등 선두 (user_id, status_cd, reg_dt) ########
+--- EXPLAIN ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | tb_record | NULL | range | idx_eq_first | idx_eq_first | 55 | NULL | 1478 | 100.00 | Using index condition; Backward index scan
+--- 실측 (3회 실행, 캐시 워밍 후 마지막 값) ---
+    -> Limit: 50 row(s)  (cost=1486 rows=50) (actual time=0.321..0.327 rows=50 loops=1)\n    -> Index range scan on tb_record using idx_eq_first over (user_id = 500 AND status_cd = 'S03' AND '2024-06-01 00:00:00' <= reg_dt <= '2025-06-01 00:00:00') (reverse), with index condition: ((tb_record.status_cd = 'S03') and (tb_record.user_id = 500) and (tb_record.reg_dt between '2024-06-01' and '2025-06-01'))  (cost=1486 rows=1478) (actual time=0.321..0.325 rows=50 loops=1)\n

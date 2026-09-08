@@ -1,0 +1,4 @@
+    checks_succeeded...: 100.00% 45341 out of 45341
+    lock_timeout_rate..............: 0.00%  0 out of 45341
+    update_ms......................: avg=17.98ms p(50)=12.3ms  p(95)=50ms    p(99)=59.99ms max=89.62ms
+    iterations.....................: 45341  604.042066/s

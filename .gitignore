@@ -1,0 +1,5 @@
+node_modules/
+*.log
+results/app*.log
+results/seed*.log
+.DS_Store

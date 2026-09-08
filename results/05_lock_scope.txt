@@ -1,0 +1,24 @@
+
+######## [A] 보조 인덱스 없음 (PK만) ########
+--- 대상 UPDATE 의 실행 계획 ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | UPDATE | tb_record | NULL | index | NULL | PRIMARY | 8 | NULL | 4854897 | 100.00 | Using where
+--- 보유 중인 레코드 락 수 ---
+OBJECT_NAME | LOCK_TYPE | LOCK_MODE | cnt
+tb_record | RECORD | X | 5019822
+tb_record | TABLE | IX | 1
+--- 무관한 행(user_id=900, S05) 갱신 시도, 대기 한도 3초 ---
+  결과: 차단됨 (lock wait timeout, 3093ms 대기)
+
+######## [B] 보조 인덱스 있음 (user_id, status_cd) ########
+--- 대상 UPDATE 의 실행 계획 ---
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | UPDATE | tb_record | NULL | range | idx_status | idx_status | 50 | const,const | 278 | 100.00 | Using where
+--- 보유 중인 레코드 락 수 ---
+OBJECT_NAME | LOCK_TYPE | LOCK_MODE | cnt
+tb_record | RECORD | X | 279
+tb_record | RECORD | X,REC_NOT_GAP | 278
+tb_record | TABLE | IX | 1
+tb_record | RECORD | X,GAP | 1
+--- 무관한 행(user_id=900, S05) 갱신 시도, 대기 한도 3초 ---
+  결과: 정상 갱신 (99ms)

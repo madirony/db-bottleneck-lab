@@ -1,0 +1,20 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: lab-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: labpass
+      MYSQL_DATABASE: labdb
+    ports:
+      - "13306:3306"
+    command:
+      - --slow_query_log=ON
+      - --long_query_time=0.1
+      - --slow_query_log_file=/var/lib/mysql/slow.log
+      - --innodb_buffer_pool_size=256M
+      - --performance_schema=ON
+    volumes:
+      - lab-mysql-data:/var/lib/mysql
+
+volumes:
+  lab-mysql-data:
