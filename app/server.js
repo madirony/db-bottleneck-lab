@@ -21,6 +21,23 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type':'application/json'});
       return res.end(JSON.stringify({n: rows.length}));
     }
+    // 실무 P3 재현용 조회. mode=legacy 는 세 원인이 동시에 걸린 상태,
+    // mode=tuned 는 형변환과 인덱스를 고친 상태. 인덱스 구성은 시나리오 스크립트가 바꾼다.
+    if (url.pathname === '/api/records') {
+      const mode = url.searchParams.get('mode') || 'legacy';
+      const param = mode === 'legacy' ? 500 : '500';
+      const [rows] = await pool.query(
+        `SELECT r.record_id, r.reg_dt, r.content, u.user_name,
+                (SELECT COUNT(*) FROM tb_detail d WHERE d.record_id = r.record_id) AS detail_cnt
+         FROM tb_record r
+         JOIN tb_user u ON u.user_id = r.user_id
+         WHERE r.ref_no = ? AND r.status_cd = 'S03'
+           AND r.reg_dt BETWEEN '2024-06-01' AND '2025-06-01'
+         ORDER BY r.reg_dt DESC LIMIT 50`, [param]);
+      res.writeHead(200, {'Content-Type':'application/json'});
+      return res.end(JSON.stringify({n: rows.length}));
+    }
+
     if (url.pathname === '/update') {
       const uid = Number(url.searchParams.get('user') || 500);
       const conn = await pool.getConnection();

@@ -16,10 +16,15 @@
 | 버퍼 풀 | 256MB |
 | 격리 수준 | REPEATABLE READ |
 | 대상 데이터 | `tb_record` 500만 행, `tb_detail` 500만 행, `tb_ref` 300만 행 |
-| 측정 | `EXPLAIN` / `EXPLAIN ANALYZE`, `performance_schema.data_locks`, k6 |
+| 코어 | 도커 할당 10 (부하 생성기와 애플리케이션이 같은 머신) |
+| 측정 | `EXPLAIN` / `EXPLAIN ANALYZE`, `performance_schema.data_locks` |
+| 부하·관측 | k6 → Prometheus remote write, mysqld_exporter → Prometheus, Grafana |
 
 데이터는 컬럼별로 서로 다른 해시를 적용해 상호 독립 분포로 생성한다.
-초기 설계에서 컬럼 간 종속이 생겨 실험이 무의미해졌던 기록은 RESULTS.md에 남겼다.
+
+절대 처리량은 이 머신에 종속된다. **하드웨어와 무관한 지표는 요청 한 건이 검사하는 행 수와
+읽는 페이지 수이며, 주장은 그 값으로 한다.** 실험 설계에서 잡은 오류 네 건은 RESULTS.md에 남겼다.
+네 건 모두 에러 없이 그럴듯한 값이 나온 경우다.
 
 ---
 
@@ -34,9 +39,17 @@
 | 5 | 데이터 누적별 락 보유 시간 | 10만 → 500만 행에서 18.8ms → 888.6ms (선형) |
 | 6 | 동시 부하에서의 임계 | 같은 부하에서 데이터량만 50배 차이인데 실패율 0% → 44% |
 | 7 | 일반 SELECT가 쓰기를 막는가 | 500만 행 스캔 중에도 레코드 락 0개 |
+| 8 | 부하 중 인덱스 적용 전후 (Grafana) | 요청 한 건이 훑는 행 160만 → 0.8 |
+| 9 | 실무 사례 재현: 세 원인 동시 → 하나씩 제거 | 268.92ms → 10.24 → 0.71 |
+| 10 | 같은 조회를 동시 부하 조건에서 | 동시 19~40에서 p95 1.53 ~ 1.97초 |
+| 11 | 포화점 | 동시 4건에서 포화. 포화 처리량 20.4 → 9,565 req/s |
 
 5번과 6번을 같이 보면, **누적은 선형인데 장애는 선형이 아니다.**
 임계를 넘기 전까지는 조금 느린 상태로만 보이므로 사전에 드러나지 않는다.
+
+9번과 11번을 같이 보면, **단일 실행 268ms 짜리 조회가 동시 4건에서 포화되고
+그 이후 응답 시간 증가는 전부 대기다.** 요청 한 건이 읽는 페이지가 31만으로 일정한데
+응답만 9배 느려지는 것이 근거다.
 
 ---
 
@@ -54,9 +67,22 @@ docker exec -i lab-mysql mysql -uroot -plabpass labdb < seed/10_seed_base.sql
 ./scenarios/run_06_growth.sh          # 데이터 누적별 락 보유 시간
 ./scenarios/run_07_mvcc.sh            # 일반 SELECT의 락 범위
 
-cd app && npm install && node server.js &
-k6 run k6/lock_contention.js          # 동시 부하
+cd app && npm install && cd ..
+./scenarios/run_08_monitored.sh       # 부하 중 인덱스 적용, Grafana 타임라인
+./scenarios/run_09_p3_repro.sh        # 세 원인 동시 → 하나씩 제거
+./scenarios/run_10_p3_load.sh         # 같은 조회를 동시 부하 조건에서
+./scenarios/run_11_saturation.sh      # 포화점 (동시 1~64 계단)
 ```
+
+`run_08` 이후는 모니터링 스택이 필요하다. `docker compose up -d` 로 함께 뜬다.
+
+| | |
+|---|---|
+| Grafana | http://localhost:3001 (익명 접근) |
+| Prometheus | http://localhost:9090 |
+| mysqld_exporter | http://localhost:9104/metrics |
+
+대시보드 두 개가 자동 등록된다. `DB 병목 재현 실험`, `실무 P3 재현 · 레거시 코어 API`.
 
 각 실행의 원본 출력은 `results/`에 있다.
 
@@ -71,6 +97,7 @@ seed/                건수별 데이터 생성
 scenarios/           실험 스크립트
 app/                 Node + mysql2 HTTP 계층 (k6 부하 대상)
 k6/                  부하 스크립트
+monitoring/          Prometheus 설정, Grafana 데이터소스·대시보드 프로비저닝
 results/             각 실행의 원본 출력
 docs/RESULTS.md      전체 결과와 해석
 ```

@@ -1,0 +1,32 @@
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 924868  3490.032853/s
+    checks_succeeded...: 100.00% 924868 out of 924868
+    checks_failed......: 0.00%   0 out of 924868
+
+    ✓ ok
+
+    CUSTOM
+    api_error_rate.................: 0.00%  0 out of 924868
+    api_ms.........................: avg=6.86ms p(50)=3.72ms p(95)=6.56ms p(99)=9.31ms max=3.6s
+
+    HTTP
+    http_req_duration..............: avg=6.86ms p(50)=3.72ms p(95)=6.56ms p(99)=9.31ms max=3.6s
+      { expected_response:true }...: avg=6.86ms p(50)=3.72ms p(95)=6.56ms p(99)=9.31ms max=3.6s
+    http_req_failed................: 0.00%  0 out of 924868
+    http_reqs......................: 924868 3490.032853/s
+
+    EXECUTION
+    iteration_duration.............: avg=6.88ms p(50)=3.74ms p(95)=6.59ms p(99)=9.33ms max=3.6s
+    iterations.....................: 924868 3490.032853/s
+    vus............................: 40     min=0           max=40
+    vus_max........................: 40     min=40          max=40
+
+    NETWORK
+    data_received..................: 167 MB 632 kB/s
+    data_sent......................: 85 MB  321 kB/s
+
+
+

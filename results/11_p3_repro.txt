@@ -1,0 +1,54 @@
+===== 실무 P3 재현: 세 원인을 동시에 건 뒤 하나씩 제거 =====
+tb_record	tb_detail
+5000000	5000000
+matched
+1478
+
+######## A. 세 원인 동시 ########
+  단일 컬럼 인덱스 2종(reg_dt, ref_no) + 숫자 파라미터로 ref_no 인덱스 무효화 + 상관 서브쿼리
+  실행 계획   type=range key=idx_legacy rows=2431914 filtered=1.00%
+  실측        285.19 ms
+  tb_detail 접근 횟수  50회
+
+######## B. 형변환 제거 ########
+  파라미터 타입을 컬럼과 일치시켜 ref_no 인덱스를 되살림. 인덱스 구성과 서브쿼리는 그대로
+  실행 계획   type=ref key=idx_refno rows=5051 filtered=5.00%
+  실측        11.79 ms
+  tb_detail 접근 횟수  50회
+
+######## C. + 인덱스 재설계 ########
+  동등 조건을 선두에 범위 조건을 뒤에 둔 복합 인덱스. 서브쿼리는 그대로
+  실행 계획   type=range key=idx_tuned rows=1478 filtered=100.00%
+  실측        0.69 ms
+  tb_detail 접근 횟수  50회
+
+######## D. + 서브쿼리를 조인으로 ########
+  세 원인을 모두 제거한 상태
+  실행 계획   type=range key=idx_tuned rows=1478 filtered=100.00%
+  실측        10.13 ms
+  tb_detail 접근 횟수  1478회
+
+===== 정리 =====
+  A. 세 원인 동시           285.19 ms   기준 대비    1.0배
+  B. 형변환 제거             11.79 ms   기준 대비   24.2배
+  C. + 인덱스 재설계         0.69 ms   기준 대비  413.3배
+  D. + 서브쿼리를 조인으로      10.13 ms   기준 대비   28.2배
+
+===== 읽는 법 =====
+  A → B → C 는 각 원인을 제거했을 때의 누적 효과다. 인덱스 재설계가 지배적이다.
+
+  D 는 서브쿼리를 조인으로 바꾼 상태이고, C 보다 느리다.
+  C 에서는 복합 인덱스의 컬럼 순서가 ORDER BY reg_dt DESC 와 맞아 역방향 인덱스 스캔으로
+  LIMIT 50 에서 조기 종료된다. 그래서 서브쿼리가 50번만 돈다.
+  조인으로 바꾸면 GROUP BY 때문에 매칭 1,478행을 모두 모은 뒤에야 정렬과 LIMIT 이 적용되어
+  tb_detail 접근이 50회에서 1,478회로 늘고 임시 테이블과 filesort 가 추가된다.
+
+  즉 상관 서브쿼리의 비용은 구문이 아니라 몇 번 도는가에 달려 있다.
+  목록 전체를 집계해 조기 종료가 성립하지 않는 조회에서는 반대가 된다.
+  시나리오 4에서 같은 전환을 약 5만 행 집계 조회에 적용했을 때는 424ms 에서 74.9ms 로 줄었다.
+
+===== D 상태의 실행 계획 전문 =====
+id | select_type | table | partitions | type | possible_keys | key | key_len | ref | rows | filtered | Extra
+1 | SIMPLE | r | NULL | range | idx_tuned | idx_tuned | 130 | NULL | 1478 | 100.00 | Using index condition; Backward index scan; Using temporary; Using filesort
+1 | SIMPLE | u | NULL | eq_ref | PRIMARY | PRIMARY | 8 | labdb.r.user_id | 1 | 100.00 | NULL
+1 | SIMPLE | d | NULL | ref | idx_detail_record | idx_detail_record | 8 | labdb.r.record_id | 1 | 100.00 | Using index

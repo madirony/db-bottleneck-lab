@@ -1,0 +1,33 @@
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 52583  202.223351/s
+    checks_succeeded...: 99.67% 52411 out of 52583
+    checks_failed......: 0.32%  172 out of 52583
+
+    ✗ ok
+      ↳  99% — ✓ 52411 / ✗ 172
+
+    CUSTOM
+    lock_timeout_rate..............: 0.32%  172 out of 52583
+    update_ms......................: avg=57.17ms p(50)=28.23ms p(95)=36.61ms p(99)=50.82ms max=7.54s
+
+    HTTP
+    http_req_duration..............: avg=57.17ms p(50)=28.23ms p(95)=36.61ms p(99)=50.82ms max=7.54s
+      { expected_response:true }...: avg=39.23ms p(50)=28.22ms p(95)=36.17ms p(99)=47.27ms max=7.54s
+    http_req_failed................: 0.32%  172 out of 52583
+    http_reqs......................: 52583  202.223351/s
+
+    EXECUTION
+    iteration_duration.............: avg=57.23ms p(50)=28.28ms p(95)=36.66ms p(99)=50.88ms max=7.54s
+    iterations.....................: 52583  202.223351/s
+    vus............................: 20     min=0            max=20
+    vus_max........................: 20     min=20           max=20
+
+    NETWORK
+    data_received..................: 10 MB  38 kB/s
+    data_sent......................: 5.5 MB 21 kB/s
+
+
+
