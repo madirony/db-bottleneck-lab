@@ -808,7 +808,7 @@
           "sort": "desc"
         }
       },
-      "description": "실행 계획의 Using index condition 은 인덱스 컨디션 푸시다운이다. 스토리지 엔진 레벨에서 걸러진 행은 Handler_read_* 카운터에 잡히지 않는다. 실제로 훑은 양은 버퍼 풀 페이지 접근으로 봐야 드러난다."
+      "description": "Handler_read_next 는 인덱스를 정순으로 읽은 건수이고 역순은 Handler_read_prev 에 잡힌다. 이 조회는 ORDER BY reg_dt DESC 라 역방향 스캔이므로 Handler_read_next 로는 스캔량을 재지 못했을 수 있다. 스캔량은 버퍼 풀 페이지 접근으로 쟀다."
     },
     {
       "id": 21,
